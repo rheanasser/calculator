@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>آلة حاسبة — VS Code</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --panel:#0b1220;
+      --btn:#1f2937;
+      --accent:#f59e0b;
+      --light:#e6eef8;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box;font-family: "Segoe UI", Tahoma, Arial, sans-serif}
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(180deg,#071027 0%, #0a1220 100%);
+      color:var(--light);
+      padding:24px;
+    }
+    .calculator{
+      width:360px;
+      background:linear-gradient(180deg,var(--panel), #091026);
+      border-radius:16px;
+      padding:18px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.7), inset 0 1px 0 rgba(255,255,255,0.02);
+      display:flex; flex-direction:column; gap:12px;
+    }
+    .display{
+      height:86px;
+      background:var(--glass);
+      border-radius:12px;
+      padding:12px;
+      display:flex; flex-direction:column; justify-content:center; align-items:flex-end;
+      gap:6px;
+    }
+    .history{font-size:14px; opacity:0.6; color:#9fb0d6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%}
+    .result{font-size:32px; font-weight:600; letter-spacing:0.5px; width:100%; text-align:right;}
+    .pad{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+    }
+    button{
+      height:56px;
+      border-radius:10px;
+      border:0;
+      font-size:18px;
+      cursor:pointer;
+      box-shadow: 0 4px 10px rgba(2,6,23,0.6);
+      transition: transform .08s ease, box-shadow .08s;
+      color:var(--light);
+    }
+    button:active{transform: translateY(2px); box-shadow:none}
+    .btn-operator{ background: linear-gradient(180deg, #1f2937, #121828); color:var(--light); }
+    .btn-accent{ background: linear-gradient(180deg, var(--accent), #d97706); color:#08101a; font-weight:700; }
+    .btn-digit{ background: linear-gradient(180deg,#111827,#0b1220); }
+    .btn-wide{ grid-column: span 2; }
+    @media (max-width:420px){
+      .calculator{ width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="calculator" role="application" aria-label="آلة حاسبة">
+    <div class="display" aria-live="polite">
+      <div class="history" id="history"></div>
+      <div class="result" id="display">0</div>
+    </div>
+
+    <div class="pad" id="pad">
+      <button class="btn-operator" data-action="clear">C</button>
+      <button class="btn-operator" data-action="toggle-sign">±</button>
+      <button class="btn-operator" data-action="percent">%</button>
+      <button class="btn-accent" data-action="divide">÷</button>
+
+      <button class="btn-digit" data-digit="7">7</button>
+      <button class="btn-digit" data-digit="8">8</button>
+      <button class="btn-digit" data-digit="9">9</button>
+      <button class="btn-accent" data-action="multiply">×</button>
+
+      <button class="btn-digit" data-digit="4">4</button>
+      <button class="btn-digit" data-digit="5">5</button>
+      <button class="btn-digit" data-digit="6">6</button>
+      <button class="btn-accent" data-action="subtract">−</button>
+
+      <button class="btn-digit" data-digit="1">1</button>
+      <button class="btn-digit" data-digit="2">2</button>
+      <button class="btn-digit" data-digit="3">3</button>
+      <button class="btn-accent" data-action="add">+</button>
+
+      <button class="btn-digit btn-wide" data-digit="0">0</button>
+      <button class="btn-digit" data-digit=".">.</button>
+      <button class="btn-accent" data-action="equals">=</button>
+    </div>
+  </div>
+
+<script>
+  (function(){
+    const displayEl = document.getElementById('display');
+    const historyEl = document.getElementById('history');
+    const pad = document.getElementById('pad');
+
+    let current = "0";           // النص المعروض حاليًا
+    let previous = null;         // القيمة السابقة (قبل العملية)
+    let operator = null;         // المشغل الحالي (+ - * /)
+    let justComputed = false;    // لو الضغط كان = للتو
+
+    function updateDisplay(){
+      displayEl.textContent = current;
+      historyEl.textContent = previous !== null && operator ? `${previous} ${operatorSymbol(operator)}` : '';
+    }
+
+    function operatorSymbol(op){
+      if(op === 'add') return '+';
+      if(op === 'subtract') return '−';
+      if(op === 'multiply') return '×';
+      if(op === 'divide') return '÷';
+      return '';
+    }
+
+    function inputDigit(d){
+      if(justComputed){
+        // بعد حساب الناتج، الضغط على رقم يبدأ إدخال جديد
+        current = (d === '.') ? '0.' : d;
+        justComputed = false;
+        updateDisplay(); return;
+      }
+      if(d === '.'){
+        if(current.includes('.')) return;
+        current += '.';
+      } else {
+        if(current === '0') current = d;
+        else current += d;
+      }
+      updateDisplay();
+    }
+
+    function clearAll(){
+      current = "0";
+      previous = null;
+      operator = null;
+      justComputed = false;
+      updateDisplay();
+    }
+
+    function toggleSign(){
+      if(current === '0') return;
+      if(current.startsWith('-')) current = current.slice(1);
+      else current = '-' + current;
+      updateDisplay();
+    }
+
+    function percent(){
+      const num = parseFloat(current);
+      current = String(num / 100);
+      updateDisplay();
+    }
+
+    function setOperator(op){
+      if(operator && !justComputed){
+        // إذا كان هناك عملية سابقة، نفذها (سلوك قابل للتعديل)
+        compute();
+      }
+      previous = parseFloat(current);
+      operator = op;
+      justComputed = false;
+      current = "0";
+      updateDisplay();
+    }
+
+    function compute(){
+      if(operator === null || previous === null) return;
+      const a = previous;
+      const b = parseFloat(current);
+      let res = 0;
+      switch(operator){
+        case 'add': res = a + b; break;
+        case 'subtract': res = a - b; break;
+        case 'multiply': res = a * b; break;
+        case 'divide':
+          if(b === 0){ alert('قسمة على صفر غير معرفة'); clearAll(); return; }
+          res = a / b; break;
+        default: return;
+      }
+      // تقليم الأرقام العشرية الطويلة
+      if(!Number.isInteger(res)){
+        res = parseFloat(res.toFixed(10)); // تقليل أخطاء التعويم
+      }
+      current = String(res);
+      previous = null;
+      operator = null;
+      justComputed = true;
+      updateDisplay();
+    }
+
+    pad.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if(!btn) return;
+      if(btn.dataset.digit !== undefined){
+        inputDigit(btn.dataset.digit);
+        return;
+      }
+      const action = btn.dataset.action;
+      switch(action){
+        case 'clear': clearAll(); break;
+        case 'toggle-sign': toggleSign(); break;
+        case 'percent': percent(); break;
+        case 'add': setOperator('add'); break;
+        case 'subtract': setOperator('subtract'); break;
+        case 'multiply': setOperator('multiply'); break;
+        case 'divide': setOperator('divide'); break;
+        case 'equals': compute(); break;
+      }
+    });
+
+    // دعم لوحة المفاتيح (اختياري)
+    window.addEventListener('keydown', (e) => {
+      if(e.key >= '0' && e.key <= '9'){ inputDigit(e.key); return; }
+      if(e.key === '.') { inputDigit('.'); return; }
+      if(e.key === 'Enter' || e.key === '='){ compute(); return; }
+      if(e.key === '+'){ setOperator('add'); return; }
+      if(e.key === '-') { setOperator('subtract'); return; }
+      if(e.key === '*') { setOperator('multiply'); return; }
+      if(e.key === '/') { setOperator('divide'); return; }
+      if(e.key === 'Backspace'){ // حذف خانة أخيرة
+        if(justComputed){ clearAll(); return; }
+        if(current.length === 1){ current = '0'; } else { current = current.slice(0,-1); }
+        updateDisplay();
+      }
+      if(e.key === 'Escape'){ clearAll(); return; }
+    });
+
+    // بدء الحالة الافتراضية
+    updateDisplay();
+  })();
+</script>
+</body>
+</html>
